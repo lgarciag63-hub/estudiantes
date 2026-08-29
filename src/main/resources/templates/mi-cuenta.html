@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Mi cuenta</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background-color: #f4f6f8;
+            color: #212529;
+        }
+
+        .barra {
+            background-color: #212529;
+            color: white;
+            padding: 15px 30px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .barra h2 {
+            margin: 0;
+        }
+
+        .cerrar-sesion {
+            padding: 9px 14px;
+            border: none;
+            border-radius: 5px;
+            background-color: #dc3545;
+            color: white;
+            cursor: pointer;
+        }
+
+        .contenedor {
+            width: 90%;
+            max-width: 900px;
+            margin: 35px auto;
+        }
+
+        .bienvenida {
+            background: linear-gradient(135deg, #198754, #0d6efd);
+            color: white;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+        }
+
+        .bienvenida h1 {
+            margin: 0 0 8px;
+        }
+
+        .tarjeta {
+            background-color: white;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+            box-shadow: 0 5px 18px rgba(0,0,0,0.08);
+        }
+
+        .datos {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 18px;
+        }
+
+        .dato {
+            padding: 15px;
+            border: 1px solid #dee2e6;
+            border-radius: 7px;
+        }
+
+        .dato-titulo {
+            display: block;
+            color: #6c757d;
+            font-size: 13px;
+            margin-bottom: 5px;
+        }
+
+        .dato-valor {
+            font-weight: bold;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 18px;
+        }
+
+        th, td {
+            border: 1px solid #dee2e6;
+            padding: 12px;
+            text-align: left;
+        }
+
+        th {
+            background-color: #212529;
+            color: white;
+        }
+
+        .sin-cursos {
+            padding: 18px;
+            background-color: #fff3cd;
+            color: #664d03;
+            border-radius: 7px;
+            margin: 18px 0;
+        }
+
+        .boton-cursos {
+            display: inline-block;
+            padding: 11px 18px;
+            border-radius: 6px;
+            background-color: #198754;
+            color: white;
+            text-decoration: none;
+            font-weight: bold;
+        }
+
+        @media (max-width: 650px) {
+            .datos {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header class="barra">
+
+    <h2>Portal del estudiante</h2>
+
+    <form th:action="@{/logout}" method="post">
+
+        <input type="hidden"
+               th:name="${_csrf.parameterName}"
+               th:value="${_csrf.token}">
+
+        <button type="submit"
+                class="cerrar-sesion">
+            Cerrar sesión
+        </button>
+
+    </form>
+
+</header>
+
+<main class="contenedor">
+
+    <section class="bienvenida">
+
+        <h1>
+            Bienvenido,
+            <span th:text="${estudiante.nombre}">
+                Estudiante
+            </span>
+        </h1>
+
+        <div>
+            Desde aquí puede administrar su inscripción.
+        </div>
+
+    </section>
+
+    <section class="tarjeta">
+
+        <h2>Mis datos</h2>
+
+        <div class="datos">
+
+            <div class="dato">
+                <span class="dato-titulo">Nombre completo</span>
+
+                <span class="dato-valor"
+                      th:text="${estudiante.nombre + ' ' + estudiante.apellido}">
+                </span>
+            </div>
+
+            <div class="dato">
+                <span class="dato-titulo">Correo electrónico</span>
+
+                <span class="dato-valor"
+                      th:text="${estudiante.correo}">
+                </span>
+            </div>
+
+            <div class="dato">
+                <span class="dato-titulo">Semestre</span>
+
+                <span class="dato-valor"
+                      th:text="${estudiante.semestre}">
+                </span>
+            </div>
+
+            <div class="dato">
+                <span class="dato-titulo">Número de estudiante</span>
+
+                <span class="dato-valor"
+                      th:text="${estudiante.id}">
+                </span>
+            </div>
+
+        </div>
+
+    </section>
+
+    <section class="tarjeta">
+
+        <h2>Mis cursos seleccionados</h2>
+
+        <div th:if="${#lists.isEmpty(estudiante.cursos)}"
+             class="sin-cursos">
+            Todavía no ha seleccionado ningún curso.
+        </div>
+
+        <table th:unless="${#lists.isEmpty(estudiante.cursos)}">
+
+            <thead>
+            <tr>
+                <th>Carrera</th>
+                <th>Curso</th>
+            </tr>
+            </thead>
+
+            <tbody>
+            <tr th:each="curso : ${estudiante.cursos}">
+
+                <td th:text="${curso.carrera.nombre}">
+                    Carrera
+                </td>
+
+                <td th:text="${curso.nombre}">
+                    Curso
+                </td>
+
+            </tr>
+            </tbody>
+
+        </table>
+
+        <br>
+
+        <a th:href="@{/mi-cuenta/inscripcion}"
+           class="boton-cursos">
+            Seleccionar mis cursos
+        </a>
+
+    </section>
+
+</main>
+
+</body>
+</html>

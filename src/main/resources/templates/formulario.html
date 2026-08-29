@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="es"
+      xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Formulario Estudiante</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f4f4f4;
+            padding: 40px;
+        }
+
+        .contenedor {
+            width: 650px;
+            margin: auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+        }
+
+        h2, h3 {
+            text-align: center;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px;
+            margin-bottom: 15px;
+            box-sizing: border-box;
+        }
+
+        .mensaje-error {
+            background: #f8d7da;
+            color: #842029;
+            padding: 12px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+        }
+
+        .instruccion {
+            background: #e7f1ff;
+            color: #084298;
+            padding: 12px;
+            border-radius: 5px;
+            margin-bottom: 15px;
+        }
+
+        .lista-cursos {
+            border: 1px solid #cccccc;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 20px;
+            min-height: 60px;
+        }
+
+        .curso {
+            display: flex;
+            align-items: center;
+            padding: 8px;
+            border-bottom: 1px solid #eeeeee;
+        }
+
+        .curso:last-child {
+            border-bottom: none;
+        }
+
+        .curso input {
+            width: auto;
+            margin: 0 10px 0 0;
+        }
+
+        .resumen {
+            background: #f8f9fa;
+            border: 1px solid #cccccc;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+
+        .grupo-carrera {
+            margin-bottom: 15px;
+        }
+
+        .grupo-carrera h4 {
+            color: #198754;
+            margin-bottom: 5px;
+        }
+
+        .contador {
+            font-weight: bold;
+            color: #555555;
+            margin-bottom: 10px;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #198754;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #157347;
+        }
+
+        a {
+            text-decoration: none;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="contenedor">
+
+    <h2>Formulario de Estudiante</h2>
+
+    <div class="mensaje-error"
+         th:if="${error}"
+         th:text="${error}">
+    </div>
+
+    <form th:action="@{/guardar}"
+          th:object="${estudiante}"
+          method="post"
+          id="formularioEstudiante">
+
+        <input type="hidden" th:field="*{id}">
+
+        <input type="text"
+               th:field="*{nombre}"
+               placeholder="Nombre"
+               required>
+
+        <input type="text"
+               th:field="*{apellido}"
+               placeholder="Apellido"
+               required>
+
+        <input type="email"
+               th:field="*{correo}"
+               placeholder="Correo electrónico"
+               required>
+
+        <!-- Selección del semestre -->
+        <select th:field="*{semestre}" required>
+
+            <option value="">
+                Seleccione el semestre
+            </option>
+
+            <option th:each="numero : ${#numbers.sequence(1, 10)}"
+                    th:value="${numero}"
+                    th:text="${numero + '° semestre'}">
+            </option>
+
+        </select>
+
+        <div class="instruccion">
+            Seleccione una carrera y después marque entre uno y tres cursos.
+            Puede cambiar de carrera sin perder sus selecciones.
+        </div>
+
+        <!-- Selector usado para mostrar los cursos -->
+        <select id="selectorCarrera">
+
+            <option value="">
+                Seleccione una carrera
+            </option>
+
+            <option th:each="carrera : ${carreras}"
+                    th:value="${carrera.id}"
+                    th:text="${carrera.nombre}"
+                    th:attr="data-nombre=${carrera.nombre}">
+            </option>
+
+        </select>
+
+        <div id="contadorCarrera"
+             class="contador">
+        </div>
+
+        <div id="listaCursos"
+             class="lista-cursos">
+
+            Seleccione una carrera para ver sus cursos.
+
+        </div>
+
+        <div class="resumen">
+
+            <h3>Carreras y cursos seleccionados</h3>
+
+            <div id="resumenSeleccion">
+                Todavía no ha seleccionado cursos.
+            </div>
+
+        </div>
+
+        <!-- JavaScript coloca aquí los ID de los cursos -->
+        <div id="camposCursosSeleccionados"></div>
+
+        <button type="submit">
+            Confirmar y guardar
+        </button>
+
+    </form>
+
+    <br>
+
+    <a th:href="@{/}">
+        ← Regresar
+    </a>
+
+</div>
+
+<script th:inline="javascript">
+
+    const selectorCarrera =
+        document.getElementById("selectorCarrera");
+
+    const listaCursos =
+        document.getElementById("listaCursos");
+
+    const resumenSeleccion =
+        document.getElementById("resumenSeleccion");
+
+    const camposCursosSeleccionados =
+        document.getElementById(
+            "camposCursosSeleccionados"
+        );
+
+    const contadorCarrera =
+        document.getElementById("contadorCarrera");
+
+    /*
+     * Cursos que el estudiante ya tiene
+     * cuando se está editando.
+     */
+    const idsIniciales = new Set(
+        (/*[[${cursosSeleccionados}]]*/ []).map(Number)
+    );
+
+    /*
+     * Guarda todas las selecciones mientras
+     * se cambia de carrera.
+     */
+    const seleccionados = new Map();
+
+    selectorCarrera.addEventListener(
+        "change",
+        cargarCursosCarrera
+    );
+
+    async function cargarCursosCarrera() {
+
+        const carreraId = selectorCarrera.value;
+
+        if (!carreraId) {
+
+            listaCursos.textContent =
+                "Seleccione una carrera para ver sus cursos.";
+
+            contadorCarrera.textContent = "";
+
+            return;
+        }
+
+        const opcionSeleccionada =
+            selectorCarrera.options[
+                selectorCarrera.selectedIndex
+                ];
+
+        const carreraNombre =
+            opcionSeleccionada.dataset.nombre;
+
+        listaCursos.textContent =
+            "Cargando cursos...";
+
+        try {
+
+            const respuesta = await fetch(
+                "/carreras/"
+                + carreraId
+                + "/cursos"
+            );
+
+            if (!respuesta.ok) {
+                throw new Error(
+                    "No se pudieron cargar los cursos."
+                );
+            }
+
+            const cursos = await respuesta.json();
+
+            mostrarCursos(
+                Number(carreraId),
+                carreraNombre,
+                cursos
+            );
+
+        } catch (error) {
+
+            listaCursos.textContent =
+                "Ocurrió un error al cargar los cursos.";
+        }
+    }
+
+    function mostrarCursos(
+        carreraId,
+        carreraNombre,
+        cursos
+    ) {
+
+        listaCursos.innerHTML = "";
+
+        if (cursos.length === 0) {
+
+            listaCursos.textContent =
+                "Esta carrera no tiene cursos activos.";
+
+            actualizarContador(carreraId);
+
+            return;
+        }
+
+        cursos.forEach(curso => {
+
+            const fila =
+                document.createElement("label");
+
+            fila.className = "curso";
+
+            const casilla =
+                document.createElement("input");
+
+            casilla.type = "checkbox";
+            casilla.value = curso.id;
+
+            casilla.checked =
+                seleccionados.has(Number(curso.id));
+
+            casilla.addEventListener(
+                "change",
+                function () {
+
+                    cambiarSeleccion(
+                        casilla,
+                        carreraId,
+                        carreraNombre,
+                        curso
+                    );
+                }
+            );
+
+            const texto =
+                document.createElement("span");
+
+            texto.textContent = curso.nombre;
+
+            fila.appendChild(casilla);
+            fila.appendChild(texto);
+
+            listaCursos.appendChild(fila);
+        });
+
+        actualizarContador(carreraId);
+    }
+
+    function cambiarSeleccion(
+        casilla,
+        carreraId,
+        carreraNombre,
+        curso
+    ) {
+
+        const cursoId = Number(curso.id);
+
+        if (casilla.checked) {
+
+            const cantidadActual =
+                contarCursosCarrera(carreraId);
+
+            if (cantidadActual >= 3) {
+
+                casilla.checked = false;
+
+                alert(
+                    "Solo puede seleccionar un máximo "
+                    + "de 3 cursos de esta carrera."
+                );
+
+                return;
+            }
+
+            seleccionados.set(
+                cursoId,
+                {
+                    id: cursoId,
+                    nombre: curso.nombre,
+                    carreraId: Number(carreraId),
+                    carreraNombre: carreraNombre
+                }
+            );
+
+        } else {
+
+            seleccionados.delete(cursoId);
+        }
+
+        actualizarContador(carreraId);
+        actualizarResumen();
+        actualizarCamposOcultos();
+    }
+
+    function contarCursosCarrera(carreraId) {
+
+        return Array.from(seleccionados.values())
+            .filter(curso =>
+                curso.carreraId === Number(carreraId)
+            )
+            .length;
+    }
+
+    function actualizarContador(carreraId) {
+
+        const cantidad =
+            contarCursosCarrera(carreraId);
+
+        contadorCarrera.textContent =
+            "Cursos seleccionados en esta carrera: "
+            + cantidad
+            + " de 3";
+    }
+
+    function actualizarResumen() {
+
+        resumenSeleccion.innerHTML = "";
+
+        if (seleccionados.size === 0) {
+
+            resumenSeleccion.textContent =
+                "Todavía no ha seleccionado cursos.";
+
+            return;
+        }
+
+        const grupos = new Map();
+
+        seleccionados.forEach(curso => {
+
+            if (!grupos.has(curso.carreraId)) {
+
+                grupos.set(
+                    curso.carreraId,
+                    {
+                        nombre: curso.carreraNombre,
+                        cursos: []
+                    }
+                );
+            }
+
+            grupos.get(curso.carreraId)
+                .cursos.push(curso);
+        });
+
+        grupos.forEach(grupo => {
+
+            const contenedor =
+                document.createElement("div");
+
+            contenedor.className =
+                "grupo-carrera";
+
+            const titulo =
+                document.createElement("h4");
+
+            titulo.textContent = grupo.nombre;
+
+            const lista =
+                document.createElement("ul");
+
+            grupo.cursos.forEach(curso => {
+
+                const elemento =
+                    document.createElement("li");
+
+                elemento.textContent =
+                    curso.nombre;
+
+                lista.appendChild(elemento);
+            });
+
+            contenedor.appendChild(titulo);
+            contenedor.appendChild(lista);
+
+            resumenSeleccion.appendChild(
+                contenedor
+            );
+        });
+    }
+
+    function actualizarCamposOcultos() {
+
+        camposCursosSeleccionados.innerHTML = "";
+
+        seleccionados.forEach(curso => {
+
+            const campo =
+                document.createElement("input");
+
+            campo.type = "hidden";
+            campo.name = "cursoIds";
+            campo.value = curso.id;
+
+            camposCursosSeleccionados.appendChild(
+                campo
+            );
+        });
+    }
+
+    /*
+     * Recupera los cursos guardados cuando
+     * se edita un estudiante.
+     */
+    async function cargarSeleccionesIniciales() {
+
+        if (idsIniciales.size === 0) {
+            return;
+        }
+
+        const opciones =
+            Array.from(selectorCarrera.options)
+                .filter(opcion =>
+                    opcion.value !== ""
+                );
+
+        for (const opcion of opciones) {
+
+            const carreraId =
+                Number(opcion.value);
+
+            const carreraNombre =
+                opcion.dataset.nombre;
+
+            const respuesta = await fetch(
+                "/carreras/"
+                + carreraId
+                + "/cursos"
+            );
+
+            const cursos =
+                await respuesta.json();
+
+            cursos.forEach(curso => {
+
+                if (
+                    idsIniciales.has(
+                        Number(curso.id)
+                    )
+                ) {
+
+                    seleccionados.set(
+                        Number(curso.id),
+                        {
+                            id: Number(curso.id),
+                            nombre: curso.nombre,
+                            carreraId: carreraId,
+                            carreraNombre: carreraNombre
+                        }
+                    );
+                }
+            });
+        }
+
+        actualizarResumen();
+        actualizarCamposOcultos();
+    }
+
+    cargarSeleccionesIniciales();
+
+</script>
+
+</body>
+</html>

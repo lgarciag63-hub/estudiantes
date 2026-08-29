@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Inscripción de cursos</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            font-family: Arial, sans-serif;
+            background-color: #f4f6f8;
+        }
+
+        .contenedor {
+            max-width: 850px;
+            margin: auto;
+            background-color: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.1);
+        }
+
+        h1 {
+            text-align: center;
+        }
+
+        .informacion {
+            padding: 14px;
+            margin-bottom: 20px;
+            background-color: #cfe2ff;
+            color: #084298;
+            border-radius: 7px;
+        }
+
+        .error {
+            padding: 14px;
+            margin-bottom: 20px;
+            background-color: #f8d7da;
+            color: #842029;
+            border-radius: 7px;
+        }
+
+        select {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 20px;
+            border: 1px solid #ced4da;
+            border-radius: 6px;
+        }
+
+        .lista-cursos {
+            min-height: 100px;
+            padding: 18px;
+            border: 1px solid #dee2e6;
+            border-radius: 7px;
+            margin-bottom: 25px;
+        }
+
+        .curso {
+            display: block;
+            padding: 10px;
+            margin-bottom: 7px;
+            background-color: #f8f9fa;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .curso input {
+            margin-right: 10px;
+        }
+
+        .resumen {
+            padding: 20px;
+            margin-bottom: 22px;
+            border: 1px solid #dee2e6;
+            border-radius: 7px;
+        }
+
+        .grupo-carrera {
+            margin-bottom: 18px;
+        }
+
+        .grupo-carrera h3 {
+            color: #198754;
+            margin-bottom: 8px;
+        }
+
+        .botones {
+            display: flex;
+            gap: 12px;
+        }
+
+        .guardar,
+        .regresar {
+            flex: 1;
+            padding: 12px;
+            border-radius: 6px;
+            text-align: center;
+            font-weight: bold;
+        }
+
+        .guardar {
+            border: none;
+            background-color: #198754;
+            color: white;
+            cursor: pointer;
+        }
+
+        .regresar {
+            background-color: #6c757d;
+            color: white;
+            text-decoration: none;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="contenedor">
+
+    <h1>Inscripción de cursos</h1>
+
+    <div class="informacion">
+        Seleccione una carrera y marque entre uno y tres cursos.
+        Puede cambiar de carrera sin perder las selecciones anteriores.
+    </div>
+
+    <div th:if="${error != null}"
+         th:text="${error}"
+         class="error">
+    </div>
+
+    <!-- Cursos que ya estaban guardados -->
+    <div id="datos-seleccionados" hidden>
+
+        <span th:each="curso : ${cursosSeleccionados}"
+              th:attr="
+                data-id=${curso.id},
+                data-nombre=${curso.nombre},
+                data-carrera-id=${curso.carrera.id},
+                data-carrera-nombre=${curso.carrera.nombre}">
+        </span>
+
+    </div>
+
+    <form id="formulario-inscripcion"
+          th:action="@{/mi-cuenta/inscripcion}"
+          method="post">
+
+        <input type="hidden"
+               th:name="${_csrf.parameterName}"
+               th:value="${_csrf.token}">
+
+        <label for="carrera">
+            <strong>Seleccione una carrera</strong>
+        </label>
+
+        <select id="carrera">
+
+            <option value="">
+                Seleccione una carrera
+            </option>
+
+            <option th:each="carrera : ${carreras}"
+                    th:value="${carrera.id}"
+                    th:text="${carrera.nombre}">
+            </option>
+
+        </select>
+
+        <div id="lista-cursos" class="lista-cursos">
+            Seleccione una carrera para ver sus cursos.
+        </div>
+
+        <div class="resumen">
+
+            <h2>Carreras y cursos seleccionados</h2>
+
+            <div id="resumen-cursos">
+                Todavía no ha seleccionado cursos.
+            </div>
+
+        </div>
+
+        <div id="campos-ocultos"></div>
+
+        <div class="botones">
+
+            <a th:href="@{/mi-cuenta}"
+               class="regresar">
+                Regresar
+            </a>
+
+            <button type="submit"
+                    class="guardar">
+                Confirmar inscripción
+            </button>
+
+        </div>
+
+    </form>
+
+</div>
+
+<script>
+    const seleccionados = new Map();
+
+    const carreraSelect =
+        document.getElementById("carrera");
+
+    const listaCursos =
+        document.getElementById("lista-cursos");
+
+    const resumenCursos =
+        document.getElementById("resumen-cursos");
+
+    const camposOcultos =
+        document.getElementById("campos-ocultos");
+
+    document
+        .querySelectorAll("#datos-seleccionados span")
+        .forEach(elemento => {
+
+            seleccionados.set(
+                String(elemento.dataset.id),
+                {
+                    id: String(elemento.dataset.id),
+                    nombre: elemento.dataset.nombre,
+                    carreraId:
+                        String(elemento.dataset.carreraId),
+                    carreraNombre:
+                    elemento.dataset.carreraNombre
+                }
+            );
+        });
+
+    mostrarResumen();
+
+    carreraSelect.addEventListener(
+        "change",
+        cargarCursos
+    );
+
+    async function cargarCursos() {
+        const carreraId = carreraSelect.value;
+
+        if (!carreraId) {
+            listaCursos.textContent =
+                "Seleccione una carrera para ver sus cursos.";
+
+            return;
+        }
+
+        listaCursos.textContent = "Cargando cursos...";
+
+        try {
+            const respuesta = await fetch(
+                "/mi-cuenta/inscripcion/carreras/"
+                + carreraId
+                + "/cursos"
+            );
+
+            const cursos = await respuesta.json();
+
+            mostrarCursos(cursos, carreraId);
+
+        } catch (error) {
+            listaCursos.textContent =
+                "No fue posible cargar los cursos.";
+        }
+    }
+
+    function mostrarCursos(cursos, carreraId) {
+        listaCursos.innerHTML = "";
+
+        if (cursos.length === 0) {
+            listaCursos.textContent =
+                "Esta carrera no tiene cursos disponibles.";
+
+            return;
+        }
+
+        const carreraNombre =
+            carreraSelect.options[
+                carreraSelect.selectedIndex
+                ].text;
+
+        cursos.forEach(curso => {
+            const etiqueta =
+                document.createElement("label");
+
+            etiqueta.className = "curso";
+
+            const checkbox =
+                document.createElement("input");
+
+            checkbox.type = "checkbox";
+            checkbox.checked =
+                seleccionados.has(String(curso.id));
+
+            checkbox.addEventListener("change", () => {
+
+                if (checkbox.checked) {
+                    const cantidad =
+                        contarCursosCarrera(carreraId);
+
+                    if (cantidad >= 3) {
+                        checkbox.checked = false;
+
+                        alert(
+                            "Solo puede seleccionar 3 cursos por carrera."
+                        );
+
+                        return;
+                    }
+
+                    seleccionados.set(
+                        String(curso.id),
+                        {
+                            id: String(curso.id),
+                            nombre: curso.nombre,
+                            carreraId: String(carreraId),
+                            carreraNombre: carreraNombre
+                        }
+                    );
+
+                } else {
+                    seleccionados.delete(
+                        String(curso.id)
+                    );
+                }
+
+                mostrarResumen();
+            });
+
+            etiqueta.appendChild(checkbox);
+            etiqueta.appendChild(
+                document.createTextNode(curso.nombre)
+            );
+
+            listaCursos.appendChild(etiqueta);
+        });
+    }
+
+    function contarCursosCarrera(carreraId) {
+        return Array.from(seleccionados.values())
+            .filter(curso =>
+                curso.carreraId === String(carreraId)
+            )
+            .length;
+    }
+
+    function mostrarResumen() {
+        resumenCursos.innerHTML = "";
+        camposOcultos.innerHTML = "";
+
+        if (seleccionados.size === 0) {
+            resumenCursos.textContent =
+                "Todavía no ha seleccionado cursos.";
+
+            return;
+        }
+
+        const grupos = {};
+
+        seleccionados.forEach(curso => {
+            if (!grupos[curso.carreraId]) {
+                grupos[curso.carreraId] = {
+                    nombre: curso.carreraNombre,
+                    cursos: []
+                };
+            }
+
+            grupos[curso.carreraId].cursos.push(curso);
+
+            const oculto =
+                document.createElement("input");
+
+            oculto.type = "hidden";
+            oculto.name = "cursoIds";
+            oculto.value = curso.id;
+
+            camposOcultos.appendChild(oculto);
+        });
+
+        Object.values(grupos).forEach(grupo => {
+            const contenedor =
+                document.createElement("div");
+
+            contenedor.className = "grupo-carrera";
+
+            const titulo =
+                document.createElement("h3");
+
+            titulo.textContent = grupo.nombre;
+
+            const lista =
+                document.createElement("ul");
+
+            grupo.cursos.forEach(curso => {
+                const elemento =
+                    document.createElement("li");
+
+                elemento.textContent = curso.nombre;
+                lista.appendChild(elemento);
+            });
+
+            contenedor.appendChild(titulo);
+            contenedor.appendChild(lista);
+
+            resumenCursos.appendChild(contenedor);
+        });
+    }
+
+    document
+        .getElementById("formulario-inscripcion")
+        .addEventListener("submit", evento => {
+
+            if (seleccionados.size === 0) {
+                evento.preventDefault();
+
+                alert(
+                    "Debe seleccionar por lo menos un curso."
+                );
+            }
+        });
+</script>
+
+</body>
+</html>
